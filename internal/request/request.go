@@ -2,20 +2,14 @@ package request
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"httpfromtcp/internal/headers"
+	"httpfromtcp/internal/requestline"
 	"io"
 )
 
 const separator = "\r\n"
 
-type RequestLine struct {
-	Method        string
-	RequestTarget string
-	HttpVersion   string
-}
 type State int
 
 const simple_response = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
@@ -27,37 +21,27 @@ const (
 )
 
 type Request struct {
-	RequestLine RequestLine
+	RequestLine requestline.RequestLine
 	Header      headers.Headers
 	Body        []byte
 	State       State
 }
 
 var ErrIncompleteData = errors.New("Needs more data to be parse the request line.")
-var ErrUnsupportedHttpMethod = errors.New("Unsupported HTTP method")
 
 func (r *Request) parse(data []byte) (n int, err error) {
 	switch r.State {
 	case Initialize:
-		byteConsume, err := parseRequestLine(data)
+		n, done, err := r.RequestLine.Parse(data)
 		if err != nil {
-			return byteConsume, ErrIncompleteData
+			return n, err
+		}
+		if done {
+			r.State = RequestHeaderState
+			return n, nil
 		}
 
-		requestLine := data[:byteConsume]
-		parts := bytes.Split(requestLine, []byte(" "))
-		if len(parts) != 3 {
-			// TODO: return error not a valid requestline
-		}
-		method := parts[0]
-		if !(bytes.Equal(method, []byte("GET")) || bytes.Equal(method, []byte("POST")) || bytes.Equal(method, []byte("PUT")) || bytes.Equal(method, []byte("DELETE"))) {
-			return 0, ErrUnsupportedHttpMethod
-		}
-		request_target := parts[1]
-		http_version := bytes.Split(parts[2], []byte("/"))[1]
-		r.RequestLine = RequestLine{HttpVersion: string(http_version), RequestTarget: string(request_target), Method: string(method)}
-		r.State = RequestHeaderState
-		return byteConsume + 2, nil
+		return n, nil
 	case RequestHeaderState:
 		n, done, err := r.Header.Parse(data)
 
@@ -102,14 +86,11 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 		byteConsume, err := request.parse(buffer[:readIndex])
 
 		if err != nil {
-			if errors.Is(err, ErrUnsupportedHttpMethod) {
+			if !(errors.Is(err, requestline.ErrIncompleteData) || errors.Is(err, headers.ErrIncompleteData)) {
 				return request, err
 			}
-
 		}
 		if byteConsume > 0 {
-			j, _ := json.MarshalIndent(request.Header, "", " ")
-			fmt.Println(string(j), byteConsume)
 			succedingByteLength := readIndex - byteConsume
 			removeUnused := make([]byte, succedingByteLength)
 			copy(removeUnused, buffer[byteConsume:readIndex])

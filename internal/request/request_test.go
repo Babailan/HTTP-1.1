@@ -9,7 +9,7 @@ import (
 )
 
 func TestRequestLineParse(t *testing.T) {
-	t.Run("Good GET Request line", func(t *testing.T) {
+	t.Run("Standard Headers", func(t *testing.T) {
 		reader := &chunkReader{
 			data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
 			numBytesPerRead: 3,
@@ -20,6 +20,21 @@ func TestRequestLineParse(t *testing.T) {
 		assert.Equal(t, "GET", r.RequestLine.Method)
 		assert.Equal(t, "/", r.RequestLine.RequestTarget)
 		assert.Equal(t, "1.1", r.RequestLine.HttpVersion)
+		host, err := r.Header.Get("host")
+		if err != nil {
+			assert.NoError(t, err)
+		}
+		userAgent, err := r.Header.Get("user-agent")
+		if err != nil {
+			assert.NoError(t, err)
+		}
+		accept, err := r.Header.Get("accept")
+		if err != nil {
+			assert.NoError(t, err)
+		}
+		assert.Equal(t, "localhost:42069", host)
+		assert.Equal(t, "curl/7.81.0", userAgent)
+		assert.Equal(t, "*/*", accept)
 	})
 
 	t.Run("Good GET Request line with path", func(t *testing.T) {
@@ -56,33 +71,6 @@ func TestRequestLineParse(t *testing.T) {
 		_, err := RequestFromReader(reader)
 		require.Error(t, err)
 	})
-
-	// Test: Standard Headers
-	// reader = &chunkReader{
-	// 	data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
-	// 	numBytesPerRead: 3,
-	// }
-	// r, err = RequestFromReader(reader)
-	// require.NoError(t, err)
-	// require.NotNil(t, r)
-	// host, err := r.Header.Get("Host")
-	// require.NoError(t, err)
-	// userAgent, _ := r.Header.Get("user-agent")
-	// require.NoError(t, err)
-	// accept, _ := r.Header.Get("accept")
-	// require.NoError(t, err)
-	// assert.Equal(t, "localhost:42069", host)
-	// assert.Equal(t, "curl/7.81.0", userAgent)
-	// assert.Equal(t, "*/*", accept)
-
-	// // Test: Malformed Header
-	// reader = &chunkReader{
-	// 	data:            "GET / HTTP/1.1\r\nHost localhost:42069\r\n\r\n",
-	// 	numBytesPerRead: 3,
-	// }
-	// r, err = RequestFromReader(reader)
-	// require.Error(t, err)
-
 }
 
 type chunkReader struct {

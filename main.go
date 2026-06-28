@@ -4,5 +4,5 @@ import "fmt"
 
 func main() {
 
-	fmt.Println(len("Host: localhost:42069\r\nHost: localhost:3000\r\n"))
+	fmt.Println(len("GET /coffee HTTP/1.1\r\n"))
 }
