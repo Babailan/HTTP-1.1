@@ -17,7 +17,8 @@ const simple_response = "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
 const (
 	Initialize         State = 0 // In this state we are parsing the request line
 	RequestHeaderState State = 1 // In this state we are parsing the header
-	Done               State = 2 // In this state we are done parsing whole of it
+	RequestBodyState   State = 2
+	Done               State = 3 // In this state we are done parsing whole of it
 )
 
 type Request struct {
@@ -28,6 +29,8 @@ type Request struct {
 }
 
 var ErrIncompleteData = errors.New("Needs more data to be parse the request line.")
+var ErrExceedBodyLength = errors.New("Body length exceeds.")
+var ErrShortBodyLength = errors.New("Body length exceeds.")
 
 func (r *Request) parse(data []byte) (n int, err error) {
 	switch r.State {
@@ -38,7 +41,6 @@ func (r *Request) parse(data []byte) (n int, err error) {
 		}
 		if done {
 			r.State = RequestHeaderState
-			return n, nil
 		}
 
 		return n, nil
@@ -49,14 +51,31 @@ func (r *Request) parse(data []byte) (n int, err error) {
 			return n, err
 		}
 		if done {
-			return n, nil
+			r.State = RequestBodyState
 		}
 
 		return n, nil
+	case RequestBodyState:
+		contentLength, err := r.Header.GetContentLength()
+		if err != nil {
+			if err == headers.ErrHeaderDoNotExist {
+				return 0, nil
+			}
+			return 0, err
+		}
+
+		if len(data) > contentLength {
+			return 0, ErrExceedBodyLength
+		}
+		if len(data) == contentLength {
+			r.Body = data
+		}
+
+		// no need to consume since we don't want the buffer to be erase.
+		return 0, nil
 	default:
 		return 0, nil
 	}
-
 }
 
 func RequestFromReader(reader io.Reader) (*Request, error) {
@@ -76,9 +95,14 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 		byteRead, readErr := reader.Read(buffer[readIndex:])
 
 		if readErr != nil {
-			if readErr == io.EOF {
-				return request, nil
+			if request.State == RequestBodyState {
+				// disregard error since we already parsed the header.
+				contentLength, _ := request.Header.GetContentLength()
+				if len(buffer) < contentLength && request.RequestLine.Method != "GET" {
+					return request, ErrShortBodyLength
+				}
 			}
+			return request, nil
 		}
 
 		readIndex += byteRead
@@ -90,6 +114,11 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 				return request, err
 			}
 		}
+
+		if request.State == Done {
+			return request, err
+		}
+
 		if byteConsume > 0 {
 			succedingByteLength := readIndex - byteConsume
 			removeUnused := make([]byte, succedingByteLength)

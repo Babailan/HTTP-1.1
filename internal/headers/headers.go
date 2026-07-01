@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -32,23 +33,41 @@ func validSpecialCharacter(char byte) bool {
 	return true
 }
 
+var ErrNotValidHeaderName = errors.New("Not a valid field name")
+
 func fixFieldName(fieldName []byte) (fixFiledName string, err error) {
 
 	for i := 0; i < len(fieldName); i++ {
 		if !((fieldName[i] >= 'A' && fieldName[i] <= 'Z') || (fieldName[i] >= 'a' && fieldName[i] <= 'z') || (fieldName[i] >= '0' && fieldName[i] <= '9') || validSpecialCharacter(fieldName[i])) {
-			return "", fmt.Errorf("Not a valid field name on: %q", string(fieldName[i]))
+			return "", ErrNotValidHeaderName
 		}
 	}
 	return strings.ToLower(string(fieldName)), nil
 }
 
+var ErrHeaderDoNotExist = errors.New("Headers do not exist")
+
+// Returns errors when name isn't A-Z, a-z,0-0,'!', '#', '$', '%', '&', ”', '*', '+', '-', '.', '^', '_', '`', '|', '~' .
+// It also returns error when the header do not exist.
 func (h Headers) Get(name string) (string, error) {
 	name, err := fixFieldName([]byte(name))
 	if err != nil {
 		return "", err
 	}
+	val, ok := h[name]
+	if !ok {
+		return "", ErrHeaderDoNotExist
+	}
+	return val, nil
+}
 
-	return h[name], nil
+// Returns error when content-length isn't number, field name isn't parsable.
+func (h Headers) GetContentLength() (int, error) {
+	data, err := h.Get("content-length")
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(data)
 }
 
 func parseRawHeader(data []byte) (name string, value string, err error) {
@@ -86,7 +105,7 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 			return read, false, ErrIncompleteData
 		}
 		if idx == 0 {
-			return read, true, nil
+			return read + 2, true, nil
 		}
 		name, value, err := parseRawHeader(data[read : read+idx])
 

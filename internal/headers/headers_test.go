@@ -18,7 +18,7 @@ func TestHeaders(t *testing.T) {
 		host, err := headers.Get("Host")
 		assert.Nil(t, err)
 		assert.Equal(t, "localhost:42069", host)
-		assert.Equal(t, 23, n)
+		assert.Equal(t, 25, n)
 		assert.True(t, done)
 	})
 
@@ -33,7 +33,7 @@ func TestHeaders(t *testing.T) {
 		assert.Nil(t, err)
 		assert.Equal(t, "localhost:42069", host)
 		assert.True(t, done)
-		assert.Equal(t, 37, n)
+		assert.Equal(t, 39, n)
 	})
 
 	// 3. "Valid 2 headers with existing headers"
@@ -52,7 +52,7 @@ func TestHeaders(t *testing.T) {
 		assert.Nil(t, err)
 		assert.Equal(t, "Go", userAgent)
 		assert.Equal(t, "Sample-Header-Value", headers["Sample-Header"])
-		assert.Equal(t, 39, n1)
+		assert.Equal(t, 41, n1)
 		assert.True(t, done1)
 	})
 
@@ -64,7 +64,7 @@ func TestHeaders(t *testing.T) {
 		n, done, err := headers.Parse(data)
 
 		require.NoError(t, err)
-		assert.Equal(t, 0, n) // Consumes the 2 bytes of \r\n
+		assert.Equal(t, 2, n) // Consumes the 2 bytes of \r\n
 		assert.True(t, done)  // Signal that header parsing is finished
 	})
 
@@ -89,7 +89,7 @@ func TestHeaders(t *testing.T) {
 		host, err := headers.Get("Host")
 		assert.Nil(t, err)
 		assert.Equal(t, "localhost:42069", host)
-		assert.Equal(t, 23, n)
+		assert.Equal(t, 25, n)
 		assert.True(t, done)
 	})
 	// 7. "Invalid header with unsupported field-name character"
@@ -107,7 +107,7 @@ func TestHeaders(t *testing.T) {
 		n, done, err := headers.Parse(data)
 
 		require.NoError(t, err)
-		assert.Equal(t, 23, n)
+		assert.Equal(t, 25, n)
 		host, err := headers.Get("HoST")
 		assert.Equal(t, "localhost:42069", host)
 		assert.True(t, done)
@@ -122,7 +122,7 @@ func TestHeaders(t *testing.T) {
 		host, err := headers.Get("Host")
 		assert.Equal(t, "localhost:42069,localhost:3000", host)
 		assert.True(t, done)
-		assert.Equal(t, 45, n)
+		assert.Equal(t, 47, n)
 	})
 
 }
